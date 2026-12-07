@@ -1,0 +1,22 @@
+name: Artifact Audit (list only)
+
+"on":
+  push:
+    branches: [chore/artifact-audit]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List all artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/actions/artifacts?per_page=100" --jq '.artifacts[] | [.id, .name, .size_in_bytes] | @tsv' > /tmp/all.tsv
+          echo "Artifact count: $(wc -l < /tmp/all.tsv)"
+          awk '{s+=$3} END {printf "Total size: %.1f MB\n", s/1048576}' /tmp/all.tsv
+          sort -t "$(printf '\t')" -k3 -nr /tmp/all.tsv | head -10
